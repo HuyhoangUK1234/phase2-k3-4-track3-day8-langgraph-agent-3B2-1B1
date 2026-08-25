@@ -1,0 +1,57 @@
+{
+  "total_score": 100,
+  "max_score": 100,
+  "percentage": 1.0,
+  "checks": [
+    {
+      "name": "route_accuracy",
+      "passed": true,
+      "score": 30,
+      "max_score": 30,
+      "details": "Actual route matches expected route. Passed 7/7."
+    },
+    {
+      "name": "completion",
+      "passed": true,
+      "score": 20,
+      "max_score": 20,
+      "details": "Each scenario produced a final answer or clarification question. Passed 7/7."
+    },
+    {
+      "name": "approval_path",
+      "passed": true,
+      "score": 15,
+      "max_score": 15,
+      "details": "Risky scenarios recorded an approval/HITL decision. Passed 2/2."
+    },
+    {
+      "name": "retry_coverage",
+      "passed": true,
+      "score": 10,
+      "max_score": 10,
+      "details": "Error scenarios visited the retry node at least once. Passed 2/2."
+    },
+    {
+      "name": "bounded_retry",
+      "passed": true,
+      "score": 10,
+      "max_score": 10,
+      "details": "Retry counts stay within the expected bounded loop."
+    },
+    {
+      "name": "metrics_coverage",
+      "passed": true,
+      "score": 10,
+      "max_score": 10,
+      "details": "Scenario metrics include ids, expected routes, and actual routes."
+    },
+    {
+      "name": "persistence_resume",
+      "passed": true,
+      "score": 5,
+      "max_score": 5,
+      "details": "Resume/state-history evidence is reflected in metrics."
+    }
+  ],
+  "failure_details": []
+}

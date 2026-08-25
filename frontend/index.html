@@ -308,6 +308,15 @@ body {
 .kpi-note { font-size: 11.5px; color: var(--ink-3); }
 .meter { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; margin-top: 2px; }
 .meter > i { display: block; height: 100%; border-radius: 2px; background: var(--good); }
+.eval-list { border-top: 1px solid var(--line); }
+.eval-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.eval-row:last-child { border-bottom: 0; }
+.eval-name { min-width: 0; font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.eval-detail { margin-top: 2px; color: var(--ink-3); font-size: 11.5px; font-weight: 400; }
+.eval-score { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.eval-state { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.eval-state.pass { color: var(--good); }
+.eval-state.fail { color: var(--danger); }
 
 /* stacked route-mix bar */
 .stack { display: flex; gap: 2px; height: 28px; border-radius: 4px; overflow: hidden; background: var(--surface); }
@@ -415,6 +424,14 @@ td.r { text-align: right; }
 
     <div class="card sec">
       <div class="sec-head">
+        <h2>Evaluation checks</h2>
+        <p id="evaluationSub"></p>
+      </div>
+      <div class="eval-list" id="evaluationChecks"></div>
+    </div>
+
+    <div class="card sec">
+      <div class="sec-head">
         <h2>Phân bố route thực tế</h2>
         <p id="routeSub"></p>
       </div>
@@ -456,7 +473,7 @@ td.r { text-align: right; }
     </div>
 
     <p class="foot">
-      Nguồn dữ liệu: <code>outputs/metrics.json</code> + <code>outputs/transcripts.json</code>.
+      Nguồn dữ liệu: <code>outputs/metrics.json</code> + <code>outputs/evaluation.json</code> + <code>outputs/transcripts.json</code>.
       Nếu chưa chạy <code>make run-scenarios</code>, trang dùng bộ dữ liệu demo nhúng sẵn.
     </p>
   </section>
@@ -501,6 +518,22 @@ const DEMO_METRICS = {
     { scenario_id: "S06_delete", success: true, expected_route: "risky", actual_route: "risky", nodes_visited: 9, retry_count: 0, interrupt_count: 1, approval_required: true, approval_observed: true, latency_ms: 1980, errors: [] },
     { scenario_id: "S07_dead_letter", success: false, expected_route: "error", actual_route: "dead_letter", nodes_visited: 8, retry_count: 1, interrupt_count: 0, approval_required: false, approval_observed: false, latency_ms: 2760, errors: ["max_attempts=1 exhausted", "finalize nhận route dead_letter thay vì error"] },
   ],
+};
+
+const DEMO_EVALUATION = {
+  total_score: 95,
+  max_score: 100,
+  percentage: 0.95,
+  checks: [
+    { name: "route_accuracy", passed: true, score: 30, max_score: 30, details: "Actual route matches expected route." },
+    { name: "completion", passed: true, score: 20, max_score: 20, details: "Every scenario produced an output." },
+    { name: "approval_path", passed: true, score: 15, max_score: 15, details: "Risky scenarios recorded approval." },
+    { name: "retry_coverage", passed: true, score: 10, max_score: 10, details: "Error scenarios visited retry." },
+    { name: "bounded_retry", passed: true, score: 10, max_score: 10, details: "Retry counts stayed bounded." },
+    { name: "metrics_coverage", passed: true, score: 10, max_score: 10, details: "Required metric fields are present." },
+    { name: "persistence_resume", passed: false, score: 0, max_score: 5, details: "No resume evidence in demo data." },
+  ],
+  failure_details: [],
 };
 
 /* Transcript per scenario. t: user | agent | node | approval */
@@ -570,6 +603,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const fmt = (n) => n.toLocaleString("vi-VN");
 
 let METRICS = DEMO_METRICS;
+let EVALUATION = DEMO_EVALUATION;
 let TRANSCRIPTS = DEMO_TRANSCRIPTS;
 let current = 0;
 
@@ -621,10 +655,12 @@ function bindTip(el, title, sub) {
 function renderKpis() {
   const m = METRICS;
   const pct = Math.round(m.success_rate * 100);
+  const evaluationPct = Math.round((EVALUATION.percentage || 0) * 100);
   const failed = m.scenario_metrics.filter((s) => !s.success).length;
   const cards = [
     { label: "Scenario", value: fmt(m.total_scenarios), note: failed ? failed + " fail" : "tất cả pass" },
     { label: "Success rate", value: pct + "%", meter: pct },
+    { label: "Evaluation", value: EVALUATION.total_score + "/" + EVALUATION.max_score, meter: evaluationPct },
     { label: "Nodes / scenario", value: m.avg_nodes_visited.toFixed(1), note: "trung bình" },
     { label: "Retry", value: fmt(m.total_retries), note: "tổng lượt retry" },
     { label: "Interrupt", value: fmt(m.total_interrupts), note: "điểm dừng HITL" },
@@ -643,6 +679,20 @@ function renderKpis() {
       + '<div class="kpi-value num" style="' + color + '">' + esc(c.value) + "</div>"
       + tail + "</div>";
   }).join("");
+}
+
+function renderEvaluation() {
+  const checks = Array.isArray(EVALUATION.checks) ? EVALUATION.checks : [];
+  const passed = checks.filter((check) => check.passed).length;
+  $("evaluationSub").textContent = passed + "/" + checks.length + " checks passed";
+  $("evaluationChecks").innerHTML = checks.map((check) => {
+    const stateClass = check.passed ? "pass" : "fail";
+    const stateLabel = check.passed ? "PASS" : "FAIL";
+    return '<div class="eval-row"><div class="eval-name">' + esc(check.name)
+      + '<div class="eval-detail">' + esc(check.details || "") + "</div></div>"
+      + '<div class="eval-score num">' + esc(check.score + "/" + check.max_score) + "</div>"
+      + '<div class="eval-state ' + stateClass + '">' + stateLabel + "</div></div>";
+  }).join("") || '<p class="empty-note">No evaluation checks.</p>';
 }
 
 function renderStack() {
@@ -743,6 +793,7 @@ function renderTable() {
 
 function renderMetrics() {
   renderKpis();
+  renderEvaluation();
   renderStack();
   renderBars();
   renderTable();
@@ -850,15 +901,17 @@ async function loadJson(path) {
   renderMetrics();
   select(0);
 
-  const [m, t] = await Promise.all([
+  const [m, e, t] = await Promise.all([
     loadJson("../outputs/metrics.json"),
+    loadJson("../outputs/evaluation.json"),
     loadJson("../outputs/transcripts.json"),
   ]);
 
   if (m && Array.isArray(m.scenario_metrics) && m.scenario_metrics.length) {
     METRICS = m;
     $("srcChip").dataset.live = "true";
-    $("srcText").textContent = "outputs/metrics.json";
+    $("srcText").textContent = "outputs/*.json";
+    if (e && Array.isArray(e.checks)) EVALUATION = e;
     if (t && typeof t === "object") TRANSCRIPTS = t;
     renderMetrics();
     select(0);
