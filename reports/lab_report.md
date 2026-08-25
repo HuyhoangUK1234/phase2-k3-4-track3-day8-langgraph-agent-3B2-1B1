@@ -12,7 +12,7 @@
 | Người 3 | Huỳnh Hoàng Việt |
 | Người 4 | Trần Thị Thanh Tâm |
 
-- Repository/commit: `0033cd4`
+- Repository/commit: `c24975d`
 - Ngày thực hiện: 25/08/2026
 
 ## 2. Kiến trúc hệ thống
