@@ -15,7 +15,7 @@ thật trong `outputs/`. Mở trực tiếp file vẫn xem được nhưng luôn
 
 ## Dữ liệu
 
-Khi load, trang thử đọc hai file. Thiếu file nào thì phần đó dùng fixture demo nhúng sẵn,
+Khi load, trang thử đọc ba file. Thiếu file nào thì phần đó dùng fixture demo nhúng sẵn,
 và chip ở góc phải trên hiện `demo data` (chấm vàng) thay vì `outputs/metrics.json`
 (chấm xanh).
 
@@ -30,6 +30,12 @@ thêm field nào. Trang đọc:
 - `scenario_metrics[].actual_route` → biểu đồ phân bố route
 - `scenario_metrics[].latency_ms` + `.success` → biểu đồ latency
 - toàn bộ `scenario_metrics[]` → bảng chi tiết
+
+### `outputs/evaluation.json` — điểm đánh giá
+
+Sinh cùng lúc với metrics bởi `make run-scenarios`. Dashboard hiển thị tổng điểm,
+phần trăm đánh giá và từng check pass/fail từ `EvaluationReport`; khi thiếu file này,
+phần evaluation dùng fixture demo nhưng metrics và transcript thật vẫn có thể tải độc lập.
 
 ### `outputs/transcripts.json` — chat thật
 
