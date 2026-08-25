@@ -1,124 +1,151 @@
-# Day 08 Lab Report
+# Báo cáo Lab Ngày 08
 
-## 1. Team / student
+## 1. Thông tin nhóm
 
-- Name:
-- Repo/commit:
-- Date: 2026-08-25
+- Tên nhóm: **3B2+1B1**
+- Thành viên:
 
-## 2. Architecture
-
-The workflow is a LangGraph support-ticket agent with an intake node, LLM-based
-classification, conditional routing, tool execution, evaluation, retry handling,
-human approval for risky actions, dead-letter fallback, and a final audit node.
-All routes terminate through `finalize -> END`, which gives metrics a complete
-event trail for every scenario.
-
-Core route design:
-
-| Route | Expected path |
+| Phân công | Name |
 |---|---|
-| simple | `intake -> classify -> answer -> finalize` |
-| tool | `intake -> classify -> tool -> evaluate -> answer -> finalize` |
-| missing_info | `intake -> classify -> clarify -> finalize` |
-| risky | `intake -> classify -> risky_action -> approval -> tool -> ... -> finalize` |
-| error | `intake -> classify -> retry -> tool -> evaluate`, then answer or dead letter |
+| Người 1 | Nguyễn Văn Tiến |
+| Người 2 | Nguyễn Văn Minh |
+| Người 3 | Huỳnh Hoàng Việt |
+| Người 4 | Trần Thị Thanh Tâm |
 
-## 3. State schema
+- Repository/commit: `0033cd4`
+- Ngày thực hiện: 25/08/2026
 
-| Field | Reducer | Why |
+## 2. Kiến trúc hệ thống
+
+Hệ thống là một agent xử lý yêu cầu hỗ trợ được xây dựng bằng LangGraph. Quy trình
+gồm bước tiếp nhận yêu cầu, phân loại bằng LLM, định tuyến có điều kiện, thực thi
+công cụ, đánh giá kết quả, thử lại khi có lỗi, yêu cầu con người phê duyệt các hành
+động rủi ro, chuyển yêu cầu không thể xử lý sang dead-letter và ghi nhận kết quả
+cuối cùng. Mọi nhánh đều kết thúc qua `finalize -> END`, nhờ đó mỗi kịch bản đều có
+đầy đủ lịch sử sự kiện để phục vụ kiểm tra và tính toán chỉ số.
+
+Thiết kế các luồng chính:
+
+| Route | Luồng dự kiến |
+|---|---|
+| `simple` | `intake -> classify -> answer -> finalize` |
+| `tool` | `intake -> classify -> tool -> evaluate -> answer -> finalize` |
+| `missing_info` | `intake -> classify -> clarify -> finalize` |
+| `risky` | `intake -> classify -> risky_action -> approval -> tool -> ... -> finalize` |
+| `error` | `intake -> classify -> retry -> tool -> evaluate`, sau đó chuyển đến `answer` hoặc `dead_letter` |
+
+## 3. Lược đồ trạng thái
+
+| Trường | Reducer | Mục đích |
 |---|---|---|
-| `thread_id` | overwrite | Stable identifier for checkpointing and run traceability. |
-| `scenario_id` | overwrite | Links runtime state back to scenario metrics. |
-| `query` | overwrite | Stores the normalized user request. |
-| `route` | overwrite | Stores the current classified route. |
-| `risk_level` | overwrite | Captures whether the request needs approval. |
-| `attempt` | overwrite | Tracks bounded retry progress. |
-| `max_attempts` | overwrite | Defines retry limit for each scenario. |
-| `evaluation_result` | overwrite | Gates retry versus answer after tool execution. |
-| `pending_question` | overwrite | Stores clarification output for vague requests. |
-| `proposed_action` | overwrite | Describes the risky action before approval. |
-| `approval` | overwrite | Records the HITL decision. |
-| `final_answer` | overwrite | Stores the terminal user-facing response. |
-| `messages` | append | Keeps lightweight conversation/debug trace. |
-| `tool_results` | append | Preserves each tool attempt for evaluation and audit. |
-| `errors` | append | Records retry and failure context. |
-| `events` | append | Provides node-level audit data for metrics/reporting. |
+| `thread_id` | ghi đè | Định danh ổn định dùng cho checkpoint và truy vết lần chạy. |
+| `scenario_id` | ghi đè | Liên kết trạng thái khi chạy với chỉ số của kịch bản. |
+| `query` | ghi đè | Lưu yêu cầu người dùng đã được chuẩn hóa. |
+| `route` | ghi đè | Lưu route do bộ phân loại xác định. |
+| `risk_level` | ghi đè | Xác định yêu cầu có cần phê duyệt hay không. |
+| `attempt` | ghi đè | Theo dõi số lần thử lại có giới hạn. |
+| `max_attempts` | ghi đè | Quy định số lần thử tối đa cho từng kịch bản. |
+| `evaluation_result` | ghi đè | Quyết định thử lại hay trả lời sau khi chạy công cụ. |
+| `pending_question` | ghi đè | Lưu câu hỏi làm rõ đối với yêu cầu chưa đầy đủ. |
+| `proposed_action` | ghi đè | Mô tả hành động rủi ro trước khi xin phê duyệt. |
+| `approval` | ghi đè | Ghi nhận quyết định của con người trong luồng HITL. |
+| `final_answer` | ghi đè | Lưu phản hồi cuối cùng dành cho người dùng. |
+| `messages` | nối thêm | Lưu dấu vết hội thoại và thông tin gỡ lỗi ngắn gọn. |
+| `tool_results` | nối thêm | Lưu kết quả từng lần gọi công cụ để đánh giá và kiểm tra. |
+| `errors` | nối thêm | Ghi lại ngữ cảnh lỗi và quá trình thử lại. |
+| `events` | nối thêm | Cung cấp dữ liệu theo từng node cho metrics và báo cáo. |
 
-## 4. Scenario results
+## 4. Kết quả chạy kịch bản
 
-| Metric | Value |
+| Chỉ số | Giá trị |
 |---|---:|
-| Total scenarios | 7 |
-| Success rate | 100.00% |
-| Average nodes visited | 6.43 |
-| Total retries | 3 |
-| Total approval/HITL events | 2 |
-| Resume success | yes |
+| Tổng số kịch bản | 7 |
+| Tỷ lệ thành công | 100,00% |
+| Số node trung bình đã đi qua | 6,43 |
+| Tổng số lần thử lại | 3 |
+| Tổng số sự kiện phê duyệt/HITL | 2 |
+| Khôi phục thành công | Có |
 
-| Scenario | Expected route | Actual route | Success | Nodes | Retries | Interrupts | Errors |
+| Kịch bản | Route dự kiến | Route thực tế | Thành công | Số node | Thử lại | Ngắt chờ duyệt | Lỗi |
 |---|---|---|---:|---:|---:|---:|---|
-| S01_simple | simple | simple | yes | 4 | 0 | 0 | none |
-| S02_tool | tool | tool | yes | 6 | 0 | 0 | none |
-| S03_missing | missing_info | missing_info | yes | 4 | 0 | 0 | classify: LLM classification failed (ReadTimeout: The read operation timed out) |
-| S04_risky | risky | risky | yes | 8 | 0 | 1 | none |
-| S05_error | error | error | yes | 10 | 2 | 0 | attempt 1/3 failed: unsatisfactory result: no tool result yet; attempt 2/3 failed: ERROR: upstream service timed out after 30s (attempt=1, ref=REC-1BD439) |
-| S06_delete | risky | risky | yes | 8 | 0 | 1 | none |
-| S07_dead_letter | error | error | yes | 5 | 1 | 0 | classify: LLM classification failed (GoogleRateLimitError: Error calling model 'gemini-3.6-flash' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash\nPlease retry in 3.492898748s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.6-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '3s'}]}}); attempt 1/1 failed: unsatisfactory result: no tool result yet |
+| `S01_simple` | `simple` | `simple` | Có | 4 | 0 | 0 | Không |
+| `S02_tool` | `tool` | `tool` | Có | 6 | 0 | 0 | Không |
+| `S03_missing` | `missing_info` | `missing_info` | Có | 4 | 0 | 0 | LLM phân loại bị timeout; hệ thống chuyển sang luồng dự phòng và vẫn hoàn tất. |
+| `S04_risky` | `risky` | `risky` | Có | 8 | 0 | 1 | Không |
+| `S05_error` | `error` | `error` | Có | 10 | 2 | 0 | Chưa có kết quả công cụ, sau đó dịch vụ thượng nguồn bị timeout; hệ thống thử lại trong giới hạn. |
+| `S06_delete` | `risky` | `risky` | Có | 8 | 0 | 1 | Không |
+| `S07_dead_letter` | `error` | `error` | Có | 5 | 1 | 0 | Gemini trả về `429 RESOURCE_EXHAUSTED`; yêu cầu được xử lý qua fallback và dead-letter. |
 
-## 5. Evaluation summary
+## 5. Tổng kết đánh giá
 
-| Metric | Value |
+| Chỉ số | Giá trị |
 |---|---:|
-| Evaluation score | 100/100 |
-| Evaluation percentage | 100.00% |
+| Điểm đánh giá | 100/100 |
+| Tỷ lệ điểm | 100,00% |
 
-| Check | Passed | Score | Details |
+| Tiêu chí | Đạt | Điểm | Chi tiết |
 |---|---:|---:|---|
-| route_accuracy | yes | 30/30 | Actual route matches expected route. Passed 7/7. |
-| completion | yes | 20/20 | Each scenario produced a final answer or clarification question. Passed 7/7. |
-| approval_path | yes | 15/15 | Risky scenarios recorded an approval/HITL decision. Passed 2/2. |
-| retry_coverage | yes | 10/10 | Error scenarios visited the retry node at least once. Passed 2/2. |
-| bounded_retry | yes | 10/10 | Retry counts stay within the expected bounded loop. |
-| metrics_coverage | yes | 10/10 | Scenario metrics include ids, expected routes, and actual routes. |
-| persistence_resume | yes | 5/5 | Resume/state-history evidence is reflected in metrics. |
+| `route_accuracy` | Có | 30/30 | Route thực tế khớp route dự kiến, đạt 7/7 kịch bản. |
+| `completion` | Có | 20/20 | Mỗi kịch bản đều tạo câu trả lời cuối hoặc câu hỏi làm rõ, đạt 7/7. |
+| `approval_path` | Có | 15/15 | Các kịch bản rủi ro đều ghi nhận quyết định phê duyệt/HITL, đạt 2/2. |
+| `retry_coverage` | Có | 10/10 | Các kịch bản lỗi đều đi qua node `retry` ít nhất một lần, đạt 2/2. |
+| `bounded_retry` | Có | 10/10 | Số lần thử lại luôn nằm trong giới hạn đã cấu hình. |
+| `metrics_coverage` | Có | 10/10 | Metrics chứa ID kịch bản, route dự kiến và route thực tế. |
+| `persistence_resume` | Có | 5/5 | Metrics có bằng chứng về khôi phục và lịch sử trạng thái. |
 
-## 6. Failure analysis
+## 6. Phân tích các tình huống lỗi
 
-1. Retry or tool failure: error-route scenarios are expected to visit the retry
-   node and stop within the configured retry bound. Dead-letter behavior should
-   produce a final answer instead of looping forever.
-2. Risky action without approval: refund, deletion, cancellation, email-send,
-   and other side-effecting requests must pass through `approval` before any
-   tool/action path is executed.
+### 6.1. Lỗi công cụ hoặc dịch vụ thượng nguồn
 
-Current failed scenarios:
+Các kịch bản thuộc route `error` có thể gặp timeout, không nhận được kết quả công
+cụ hoặc nhận kết quả không đạt yêu cầu. Agent chuyển qua node `retry` và chỉ thử
+lại tối đa theo `max_attempts`. Nếu vẫn thất bại, luồng đi đến `dead_letter` rồi
+`finalize`, bảo đảm không lặp vô hạn và người dùng vẫn nhận được phản hồi cuối.
 
-- No failed scenarios observed in the latest metrics run.
+Trong lần chạy gần nhất, `S05_error` đã thử lại hai lần do chưa có kết quả và dịch
+vụ thượng nguồn bị timeout. Kịch bản vẫn hoàn tất đúng route.
 
-Degraded run notes:
+### 6.2. Hành động rủi ro chưa được phê duyệt
 
-- Recorded 2 LLM/provider fallback errors (quota/rate-limit=1, timeout=1). The graph still completed through fallback paths. Review provider quota and request timeout before the final grading run.
+Các yêu cầu hoàn tiền, xóa dữ liệu, hủy dịch vụ, gửi email hoặc gây tác động bên
+ngoài không được thực thi trực tiếp. Agent tạo `proposed_action`, chuyển qua node
+`approval` và chỉ gọi công cụ khi đã nhận quyết định chấp thuận. Nếu bị từ chối,
+luồng chuyển đến `clarify` để người dùng bổ sung hoặc điều chỉnh yêu cầu.
 
-## 7. Persistence / recovery evidence
+Hai kịch bản rủi ro `S04_risky` và `S06_delete` đều đi qua bước phê duyệt trước khi
+tiếp tục, đúng với yêu cầu an toàn của hệ thống.
 
-State-history evidence was observed for every scenario thread. The SQLite evidence suite also covers on-disk checkpoints, history retrieval, and crash-resume recovery.
+### 6.3. Lỗi nhà cung cấp LLM
 
-## 8. Extension work
+Lần chạy ghi nhận hai lỗi suy giảm từ nhà cung cấp: một lỗi timeout và một lỗi hết
+quota `429 RESOURCE_EXHAUSTED`. Cơ chế fallback giúp graph vẫn hoàn tất đúng luồng.
+Trước lần chấm cuối cần kiểm tra quota Gemini và thời gian chờ của request để giảm
+khả năng phải dùng fallback.
 
-Implemented by the metrics/report owner:
+Không có kịch bản nào thất bại trong bộ metrics gần nhất.
 
-- Deterministic evaluation is generated from `MetricsReport` and written to
+## 7. Bằng chứng persistence và recovery
+
+Lịch sử trạng thái được ghi nhận cho từng `thread_id`. Bộ kiểm thử SQLite kiểm tra
+checkpoint trên đĩa, truy xuất lịch sử trạng thái và khả năng tiếp tục xử lý sau
+khi tiến trình bị gián đoạn. Kết quả metrics ghi nhận `resume_success = true`, cho
+thấy graph có thể khôi phục và tiếp tục từ checkpoint thay vì chạy lại từ đầu.
+
+## 8. Phần mở rộng đã thực hiện
+
+Nhóm đã thực hiện các phần mở rộng sau:
+
+- Sinh kết quả đánh giá xác định từ `MetricsReport` và ghi vào
   `outputs/evaluation.json`.
-- Report rendering is generated directly from `outputs/metrics.json`, keeping
-  scenario results, evaluation, and failure analysis synchronized with each run.
+- Sinh báo cáo trực tiếp từ `outputs/metrics.json`, giúp kết quả kịch bản, điểm
+  đánh giá và phân tích lỗi đồng bộ với lần chạy gần nhất.
+- Tích hợp giao diện trực quan hóa kết quả đánh giá, route, retry, approval và
+  trạng thái hoàn tất của từng kịch bản.
 
-Additional extension evidence, such as dashboard screenshots, graph diagrams,
-or SQLite resume logs, can be added after a persistence-specific run.
+## 9. Kế hoạch cải tiến
 
-## 9. Improvement plan
-
-If given one more day, the first productionization step would be to make event
-latency and node status mandatory in the event schema, then add a richer
-observability view that correlates `thread_id`, route, retries, approval, and
-final outcome for every run.
+Nếu có thêm thời gian, nhóm sẽ bổ sung độ trễ và trạng thái node thành các trường
+bắt buộc trong event schema. Giao diện quan sát cũng sẽ được mở rộng để liên kết
+`thread_id`, route, số lần thử lại, quyết định phê duyệt và kết quả cuối của từng
+lần chạy. Ngoài ra, nhóm sẽ bổ sung cảnh báo quota, chính sách backoff cho LLM và
+ảnh chụp hoặc log minh chứng cho quá trình khôi phục SQLite.
