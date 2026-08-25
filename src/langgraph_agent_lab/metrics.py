@@ -40,6 +40,7 @@ def metric_from_state(state: dict[str, Any], expected_route: str, approval_requi
     actual_route = state.get("route")
     approval = state.get("approval")
     nodes = [event.get("node", "unknown") for event in events]
+    latency_ms = sum(int(event.get("latency_ms", 0) or 0) for event in events)
     retry_count = sum(1 for node in nodes if node == "retry")
     interrupt_count = sum(1 for node in nodes if node == "approval")
     success = actual_route == expected_route and bool(state.get("final_answer") or state.get("pending_question"))
@@ -55,6 +56,7 @@ def metric_from_state(state: dict[str, Any], expected_route: str, approval_requi
         interrupt_count=interrupt_count,
         approval_required=approval_required,
         approval_observed=approval is not None,
+        latency_ms=latency_ms,
         errors=list(errors),
     )
 

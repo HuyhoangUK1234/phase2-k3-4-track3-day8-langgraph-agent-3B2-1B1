@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LangGraph Run Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* ============================================================
+   Tokens — light is the base; dark redefines tokens only.
+   Neutrals carry a slight blue bias to sit with the accent.
+   Series/status hexes come from the validated data-viz palette.
+   ============================================================ */
+:root {
+  color-scheme: light;
+
+  --page:        #f4f5f7;
+  --surface:     #ffffff;
+  --surface-2:   #f7f8fa;
+  --surface-3:   #eceef2;
+  --line:        #e0e3e9;
+  --line-strong: #c9ced8;
+
+  --ink:         #16181d;
+  --ink-2:       #545b68;
+  --ink-3:       #838b99;
+
+  --accent:      #2a78d6;
+  --accent-soft: #eaf2fd;
+
+  --good:        #0ca30c;
+  --warning:     #fab219;
+  --serious:     #ec835a;
+  --critical:    #d03b3b;
+  --good-soft:   #e6f5e6;
+  --crit-soft:   #fbeaea;
+  --warn-soft:   #fdf3dd;
+
+  /* categorical slots 1..6 — fixed order, validated (light) */
+  --s1: #2a78d6;  --s2: #eb6834;  --s3: #1baf7a;
+  --s4: #eda100;  --s5: #e87ba4;  --s6: #008300;
+
+  --shadow: 0 1px 2px rgba(16, 20, 30, .06), 0 8px 24px -16px rgba(16, 20, 30, .28);
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page:        #0e1013;
+    --surface:     #171a1f;
+    --surface-2:   #1d2127;
+    --surface-3:   #252a32;
+    --line:        #2a2f38;
+    --line-strong: #3a404b;
+
+    --ink:         #f0f2f6;
+    --ink-2:       #9aa3b2;
+    --ink-3:       #6d7684;
+
+    --accent:      #3987e5;
+    --accent-soft: #16263c;
+
+    --good-soft:   #122a12;
+    --crit-soft:   #331616;
+    --warn-soft:   #33280d;
+
+    --s1: #3987e5;  --s2: #d95926;  --s3: #199e70;
+    --s4: #c98500;  --s5: #d55181;  --s6: #008300;
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px -16px rgba(0, 0, 0, .8);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page:        #0e1013;
+  --surface:     #171a1f;
+  --surface-2:   #1d2127;
+  --surface-3:   #252a32;
+  --line:        #2a2f38;
+  --line-strong: #3a404b;
+
+  --ink:         #f0f2f6;
+  --ink-2:       #9aa3b2;
+  --ink-3:       #6d7684;
+
+  --accent:      #3987e5;
+  --accent-soft: #16263c;
+
+  --good-soft:   #122a12;
+  --crit-soft:   #331616;
+  --warn-soft:   #33280d;
+
+  --s1: #3987e5;  --s2: #d95926;  --s3: #199e70;
+  --s4: #c98500;  --s5: #d55181;  --s6: #008300;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px -16px rgba(0, 0, 0, .8);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+.num  { font-variant-numeric: tabular-nums; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* ---------- App shell ---------- */
+.appbar {
+  display: flex; align-items: center; gap: 14px;
+  padding: 0 20px; height: 56px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 30;
+}
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 600; letter-spacing: -.01em; }
+.brand-mark {
+  width: 22px; height: 22px; border-radius: 6px;
+  background: var(--accent);
+  display: grid; place-items: center;
+  color: #fff; font-size: 11px; font-weight: 700;
+}
+.appbar-meta { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.src-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11.5px; padding: 4px 9px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--ink-2); background: var(--surface-2);
+}
+.src-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning); }
+.src-chip[data-live="true"] .dot { background: var(--good); }
+
+.theme-btn {
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2);
+  height: 30px; padding: 0 11px; border-radius: var(--r-sm);
+  font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.theme-btn:hover { border-color: var(--line-strong); color: var(--ink); }
+
+.layout {
+  display: grid;
+  grid-template-columns: 428px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  align-items: start;
+  max-width: 1600px; margin: 0 auto;
+}
+/* Keep two columns as long as the metrics side stays usable. */
+@media (max-width: 1200px) {
+  .layout { grid-template-columns: 372px minmax(0, 1fr); gap: 12px; padding: 12px; }
+}
+/* Stacked: chat stays first. It is half the product — burying it under the
+   metrics made it look like the page had no chat at all. */
+@media (max-width: 940px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
+}
+
+/* ============================================================
+   Chat pane — Airtasker treatment: flat text-forward messages,
+   blue name links, "More" collapse on long replies, gray bubble
+   for the operator, minimal composer with a text Send action.
+   ============================================================ */
+.chat { display: flex; flex-direction: column; height: calc(100vh - 88px); min-height: 560px; overflow: hidden; }
+@media (max-width: 940px) { .chat { height: 560px; } }
+
+.chat-head {
+  display: grid; grid-template-columns: 32px 1fr 32px; align-items: center;
+  padding: 12px 10px; border-bottom: 1px solid var(--line);
+}
+.icon-btn {
+  width: 32px; height: 32px; border-radius: 50%; border: 0;
+  background: transparent; color: var(--ink-2); cursor: pointer;
+  display: grid; place-items: center; font-size: 17px;
+}
+.icon-btn:hover { background: var(--surface-3); color: var(--ink); }
+.chat-title { text-align: center; }
+.chat-title strong { display: block; font-size: 15px; font-weight: 600; }
+.chat-title span { display: block; font-size: 11.5px; color: var(--ink-3); }
+
+.thread { flex: 1; overflow-y: auto; padding: 18px 18px 8px; display: flex; flex-direction: column; gap: 18px; }
+
+.day-sep { text-align: center; font-size: 11.5px; color: var(--ink-3); }
+
+.msg-agent { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; }
+.avatar {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent);
+  display: grid; place-items: center; font-size: 11px; font-weight: 600;
+  border: 1px solid var(--line);
+}
+.msg-name { color: var(--accent); font-weight: 500; font-size: 13.5px; }
+.msg-body { color: var(--ink); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-body.clamped {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* collapse the paragraph breaks so the 3-line preview is all content */
+  white-space: normal;
+}
+.more-btn {
+  border: 0; background: none; padding: 2px 0 0; margin: 0;
+  color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 500;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 3px;
+}
+.more-btn:hover { text-decoration: underline; }
+.msg-time { font-size: 11.5px; color: var(--ink-3); margin-top: 5px; }
+
+.msg-user { display: flex; justify-content: flex-end; }
+.msg-user .bubble {
+  background: var(--surface-3); color: var(--ink);
+  padding: 10px 14px; border-radius: var(--r-md);
+  max-width: 86%; font-size: 14px; overflow-wrap: anywhere;
+}
+
+/* node trace — the observability layer inside the transcript */
+.node-step {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11.5px; color: var(--ink-3);
+}
+.node-step::before, .node-step::after { content: ""; height: 1px; background: var(--line); flex: 1; }
+.node-step b { font-weight: 500; color: var(--ink-2); }
+
+/* HITL approval card */
+.approval {
+  border: 1px solid var(--line); border-left: 3px solid var(--warning);
+  background: var(--warn-soft); border-radius: var(--r-md);
+  padding: 12px 14px;
+}
+.approval h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.approval p { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
+.approval-actions { display: flex; gap: 8px; }
+.btn {
+  border: 1px solid var(--line-strong); background: var(--surface);
+  color: var(--ink); font: inherit; font-size: 13px; font-weight: 500;
+  padding: 6px 14px; border-radius: var(--r-sm); cursor: pointer;
+}
+.btn:hover { border-color: var(--ink-3); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { filter: brightness(1.08); }
+.approval-done { font-size: 12.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+
+.errors-card {
+  border: 1px solid var(--line); border-left: 3px solid var(--critical);
+  background: var(--crit-soft); border-radius: var(--r-md); padding: 11px 14px;
+}
+.errors-card h4 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--critical); }
+.errors-card ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+.errors-card li { font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+
+.empty-note { font-size: 12.5px; color: var(--ink-3); padding: 6px 0; }
+
+.composer { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
+.composer-row { display: flex; align-items: center; gap: 10px; }
+.composer input {
+  flex: 1; border: 0; background: transparent; color: var(--ink);
+  font: inherit; font-size: 14px; padding: 8px 2px;
+}
+.composer input::placeholder { color: var(--ink-3); }
+.composer input:focus { outline: none; }
+.send-btn {
+  border: 0; background: none; padding: 4px 2px;
+  color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.send-btn[disabled] { color: var(--ink-3); cursor: default; }
+.attach {
+  width: 34px; height: 34px; border-radius: var(--r-sm);
+  border: 1px dashed var(--line-strong); background: var(--surface-2);
+  color: var(--ink-3); display: grid; place-items: center; font-size: 16px; cursor: pointer;
+}
+.composer-hint { font-size: 11px; color: var(--ink-3); margin-top: 6px; }
+
+/* ============================================================
+   Metrics pane
+   ============================================================ */
+.metrics { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.sec-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.sec-head h2 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.005em; }
+.sec-head p { margin: 0; font-size: 12px; color: var(--ink-3); }
+.sec { padding: 18px; }
+
+/* KPI row */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--line); }
+.kpi { background: var(--surface); padding: 16px 18px; display: flex; flex-direction: column; gap: 5px; }
+.kpi-label { font-size: 11.5px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .05em; font-weight: 500; }
+.kpi-value { font-size: 27px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+.kpi-note { font-size: 11.5px; color: var(--ink-3); }
+.meter { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; margin-top: 2px; }
+.meter > i { display: block; height: 100%; border-radius: 2px; background: var(--good); }
+
+/* stacked route-mix bar */
+.stack { display: flex; gap: 2px; height: 28px; border-radius: 4px; overflow: hidden; background: var(--surface); }
+.stack > span { display: block; height: 100%; min-width: 3px; cursor: default; }
+.stack > span:first-child { border-radius: 4px 0 0 4px; }
+.stack > span:last-child  { border-radius: 0 4px 4px 0; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; }
+.legend-item { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-2); }
+.swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.legend-item b { color: var(--ink); font-weight: 500; }
+
+/* latency bars */
+.bars { display: flex; flex-direction: column; gap: 9px; }
+.bar-row { display: grid; grid-template-columns: 116px minmax(0, 1fr) 66px; align-items: center; gap: 12px; }
+.bar-row > .bar-label { font-size: 12px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 14px; background: var(--surface-3); border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--s1); border-radius: 0 4px 4px 0; min-width: 3px; }
+.bar-fill.is-fail { background: var(--critical); }
+.bar-val { font-size: 12px; color: var(--ink-2); text-align: right; }
+
+/* table */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 12.5px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th {
+  font-size: 11px; font-weight: 600; color: var(--ink-2);
+  text-transform: uppercase; letter-spacing: .05em;
+  border-bottom: 1px solid var(--line-strong); position: sticky; top: 0; background: var(--surface);
+}
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--surface-2); }
+tbody tr[aria-selected="true"] { background: var(--accent-soft); }
+tbody tr:last-child td { border-bottom: 0; }
+td.r { text-align: right; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11.5px; font-weight: 500; padding: 2px 8px; border-radius: 999px;
+}
+.pill-good { background: var(--good-soft); color: var(--good); }
+.pill-bad  { background: var(--crit-soft); color: var(--critical); }
+.pill-warn { background: var(--warn-soft); color: #8a6100; }
+:root[data-theme="dark"] .pill-warn { color: var(--warning); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill-warn { color: var(--warning); } }
+
+.route-tag { display: inline-flex; align-items: center; gap: 6px; }
+.route-tag .swatch { width: 8px; height: 8px; }
+.mismatch { color: var(--critical); font-weight: 500; }
+
+.foot { font-size: 11.5px; color: var(--ink-3); padding: 0 4px 8px; }
+.foot code { background: var(--surface-3); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+
+/* tooltip */
+#tip {
+  position: fixed; z-index: 90; pointer-events: none; opacity: 0;
+  transition: opacity .1s ease;
+  background: var(--surface); border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm); box-shadow: var(--shadow);
+  padding: 7px 10px; font-size: 12px; color: var(--ink); max-width: 240px;
+}
+#tip b { display: block; font-weight: 600; margin-bottom: 1px; }
+#tip span { color: var(--ink-2); }
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <div class="brand"><span class="brand-mark">λ</span> LangGraph Run Console</div>
+  <div class="appbar-meta">
+    <span class="src-chip" id="srcChip"><span class="dot"></span><span id="srcText">demo data</span></span>
+    <button class="theme-btn" id="themeBtn" type="button">Giao diện tối</button>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ============ CHAT ============ -->
+  <section class="card chat" aria-label="Transcript của scenario">
+    <div class="chat-head">
+      <button class="icon-btn" id="prevBtn" type="button" aria-label="Scenario trước">&#8249;</button>
+      <div class="chat-title">
+        <strong id="chatTitle">Chat</strong>
+        <span id="chatSub" class="mono">thread-S01_simple</span>
+      </div>
+      <button class="icon-btn" id="nextBtn" type="button" aria-label="Scenario sau">&#8250;</button>
+    </div>
+
+    <div class="thread" id="thread"></div>
+
+    <div class="composer">
+      <div class="composer-row">
+        <button class="attach" type="button" aria-label="Đính kèm">+</button>
+        <input id="composerInput" type="text" placeholder="Nhập tin nhắn…" aria-label="Soạn tin nhắn">
+        <button class="send-btn" id="sendBtn" type="button" disabled>Send</button>
+      </div>
+      <p class="composer-hint">Demo UI — tin nhắn được thêm vào transcript nội bộ, chưa nối vào graph.</p>
+    </div>
+  </section>
+
+  <!-- ============ METRICS ============ -->
+  <section class="metrics" aria-label="Metrics của lần chạy">
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="card sec">
+      <div class="sec-head">
+        <h2>Phân bố route thực tế</h2>
+        <p id="routeSub"></p>
+      </div>
+      <div class="stack" id="stack" role="img" aria-label="Tỉ lệ scenario theo route"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="card sec">
+      <div class="sec-head">
+        <h2>Latency theo scenario</h2>
+        <p>mili-giây, đo từ intake tới finalize</p>
+      </div>
+      <div class="bars" id="bars"></div>
+    </div>
+
+    <div class="card sec">
+      <div class="sec-head">
+        <h2>Chi tiết scenario</h2>
+        <p>bấm một dòng để mở transcript bên trái</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Scenario</th>
+              <th scope="col">Kỳ vọng</th>
+              <th scope="col">Thực tế</th>
+              <th scope="col" class="r">Nodes</th>
+              <th scope="col" class="r">Retry</th>
+              <th scope="col" class="r">Interrupt</th>
+              <th scope="col">Approval</th>
+              <th scope="col" class="r">Latency</th>
+              <th scope="col">Kết quả</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <p class="foot">
+      Nguồn dữ liệu: <code>outputs/metrics.json</code> + <code>outputs/transcripts.json</code>.
+      Nếu chưa chạy <code>make run-scenarios</code>, trang dùng bộ dữ liệu demo nhúng sẵn.
+    </p>
+  </section>
+</main>
+
+<div id="tip" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------
+   Route → fixed categorical slot. Colour follows the entity, never
+   its rank, so filtering or reordering never repaints a route.
+   ------------------------------------------------------------------ */
+const ROUTE_ORDER = ["simple", "tool", "missing_info", "risky", "error", "dead_letter"];
+const ROUTE_VAR = {
+  simple: "--s1", tool: "--s2", missing_info: "--s3",
+  risky: "--s4", error: "--s5", dead_letter: "--s6",
+};
+const ROUTE_LABEL = {
+  simple: "simple", tool: "tool", missing_info: "missing_info",
+  risky: "risky", error: "error", dead_letter: "dead_letter",
+};
+
+/* ------------------------------------------------------------------
+   Demo fixture — mirrors MetricsReport in src/langgraph_agent_lab/metrics.py
+   so the page renders the real shape before the graph is implemented.
+   ------------------------------------------------------------------ */
+const DEMO_METRICS = {
+  total_scenarios: 7,
+  success_rate: 6 / 7,
+  avg_nodes_visited: 54 / 7,
+  total_retries: 3,
+  total_interrupts: 2,
+  resume_success: true,
+  scenario_metrics: [
+    { scenario_id: "S01_simple", success: true, expected_route: "simple", actual_route: "simple", nodes_visited: 5, retry_count: 0, interrupt_count: 0, approval_required: false, approval_observed: false, latency_ms: 812, errors: [] },
+    { scenario_id: "S02_tool", success: true, expected_route: "tool", actual_route: "tool", nodes_visited: 7, retry_count: 0, interrupt_count: 0, approval_required: false, approval_observed: false, latency_ms: 1340, errors: [] },
+    { scenario_id: "S03_missing", success: true, expected_route: "missing_info", actual_route: "missing_info", nodes_visited: 5, retry_count: 0, interrupt_count: 0, approval_required: false, approval_observed: false, latency_ms: 640, errors: [] },
+    { scenario_id: "S04_risky", success: true, expected_route: "risky", actual_route: "risky", nodes_visited: 9, retry_count: 0, interrupt_count: 1, approval_required: true, approval_observed: true, latency_ms: 2105, errors: [] },
+    { scenario_id: "S05_error", success: true, expected_route: "error", actual_route: "error", nodes_visited: 11, retry_count: 2, interrupt_count: 0, approval_required: false, approval_observed: false, latency_ms: 3480, errors: ["tool timeout on attempt 1", "tool timeout on attempt 2"] },
+    { scenario_id: "S06_delete", success: true, expected_route: "risky", actual_route: "risky", nodes_visited: 9, retry_count: 0, interrupt_count: 1, approval_required: true, approval_observed: true, latency_ms: 1980, errors: [] },
+    { scenario_id: "S07_dead_letter", success: false, expected_route: "error", actual_route: "dead_letter", nodes_visited: 8, retry_count: 1, interrupt_count: 0, approval_required: false, approval_observed: false, latency_ms: 2760, errors: ["max_attempts=1 exhausted", "finalize nhận route dead_letter thay vì error"] },
+  ],
+};
+
+/* Transcript per scenario. t: user | agent | node | approval */
+const DEMO_TRANSCRIPTS = {
+  S01_simple: [
+    { t: "user", text: "How do I reset my password?", time: "09:41" },
+    { t: "node", node: "classify", detail: "route → simple · risk low · 412 ms" },
+    { t: "agent", name: "Agent", time: "09:41", text: "Bạn có thể tự đặt lại mật khẩu trong khoảng một phút:\n\n1. Mở màn hình đăng nhập và bấm “Forgot password?”.\n2. Nhập email đã đăng ký. Hệ thống gửi link đặt lại có hiệu lực 30 phút.\n3. Mở email, bấm link, nhập mật khẩu mới tối thiểu 8 ký tự gồm chữ hoa, chữ thường và số.\n4. Đăng nhập lại bằng mật khẩu mới. Mọi phiên đăng nhập cũ sẽ bị đăng xuất.\n\nNếu email không tới sau 5 phút, kiểm tra thư mục spam hoặc yêu cầu gửi lại. Trường hợp email đăng ký không còn truy cập được thì cần liên hệ hỗ trợ để xác minh danh tính." },
+    { t: "node", node: "evaluate", detail: "grounded · đủ ý · không cần retry" },
+    { t: "node", node: "finalize", detail: "END · 5 nodes · 812 ms" },
+  ],
+  S02_tool: [
+    { t: "user", text: "Please lookup order status for order 12345", time: "10:02" },
+    { t: "node", node: "classify", detail: "route → tool · cần lookup_order" },
+    { t: "node", node: "tool", detail: "lookup_order(order_id=12345) → 218 ms" },
+    { t: "agent", name: "Agent", time: "10:02", text: "Đơn 12345 đang ở trạng thái **In transit**.\n\n• Đặt ngày 21/08, thanh toán đã xác nhận\n• Rời kho phân loại Hà Nội lúc 07:15 ngày 24/08\n• Dự kiến giao 26/08, khung 09:00–12:00\n• Đơn vị vận chuyển: GHN, mã vận đơn GHN-88F2K1\n\nMình đã lấy dữ liệu trực tiếp từ hệ thống đơn hàng nên trạng thái này là mới nhất tại thời điểm truy vấn." },
+    { t: "node", node: "evaluate", detail: "có tool_results · answer grounded" },
+    { t: "node", node: "finalize", detail: "END · 7 nodes · 1 340 ms" },
+  ],
+  S03_missing: [
+    { t: "user", text: "Can you fix it?", time: "10:18" },
+    { t: "node", node: "classify", detail: "route → missing_info · thiếu chủ thể" },
+    { t: "agent", name: "Agent", time: "10:18", text: "Mình chưa rõ “it” ở đây là gì nên chưa dám thao tác. Bạn cho mình biết thêm:\n\n• Bạn đang gặp vấn đề ở màn hình hay tính năng nào?\n• Thông báo lỗi hiển thị chính xác ra sao?\n• Mã đơn hàng hoặc ID tài khoản liên quan (nếu có)?" },
+    { t: "node", node: "finalize", detail: "END với pending_question · 5 nodes · 640 ms" },
+  ],
+  S04_risky: [
+    { t: "user", text: "Refund this customer and send confirmation email", time: "11:07" },
+    { t: "node", node: "classify", detail: "route → risky · risk high · 2 side effect" },
+    { t: "agent", name: "Agent", time: "11:07", text: "Yêu cầu này gồm hai hành động không thể hoàn tác nên mình dừng lại chờ duyệt trước khi chạy." },
+    { t: "approval", title: "Cần người duyệt", body: "propose: refund(order=12345, amount=1.240.000đ) → send_email(template=refund_confirm)", decided: "Đã duyệt bởi mock-reviewer · 11:08" },
+    { t: "node", node: "risky_action", detail: "thực thi sau approval · 640 ms" },
+    { t: "agent", name: "Agent", time: "11:08", text: "Đã hoàn tiền 1.240.000đ cho đơn 12345 và gửi email xác nhận tới khách.\n\n• Mã giao dịch hoàn: RF-2026-08-25-0417\n• Tiền về tài khoản gốc trong 3–5 ngày làm việc\n• Email xác nhận gửi lúc 11:08, template refund_confirm\n\nCả hai hành động đều được ghi vào audit log kèm reviewer đã duyệt." },
+    { t: "node", node: "finalize", detail: "END · 9 nodes · 1 interrupt · 2 105 ms" },
+  ],
+  S05_error: [
+    { t: "user", text: "Timeout failure while processing request", time: "13:30" },
+    { t: "node", node: "classify", detail: "route → error · retryable" },
+    { t: "node", node: "retry", detail: "attempt 1/3 · tool timeout sau 1 200 ms" },
+    { t: "node", node: "retry", detail: "attempt 2/3 · tool timeout sau 1 100 ms" },
+    { t: "node", node: "tool", detail: "attempt 3/3 → OK · 380 ms" },
+    { t: "agent", name: "Agent", time: "13:30", text: "Yêu cầu đã xử lý xong ở lần thử thứ ba.\n\nHai lần đầu upstream trả timeout, backoff lần lượt 500 ms và 1 000 ms. Lần thứ ba phản hồi trong 380 ms và trả về dữ liệu đầy đủ, nên mình không phải chuyển sang dead letter. Retry được giới hạn bởi max_attempts = 3." },
+    { t: "node", node: "finalize", detail: "END · 11 nodes · 2 retries · 3 480 ms" },
+  ],
+  S06_delete: [
+    { t: "user", text: "Delete customer account after support verification", time: "14:12" },
+    { t: "node", node: "classify", detail: "route → risky · destructive" },
+    { t: "agent", name: "Agent", time: "14:12", text: "Xoá tài khoản là hành động huỷ vĩnh viễn dữ liệu khách hàng. Mình cần xác nhận của reviewer trước." },
+    { t: "approval", title: "Cần người duyệt", body: "propose: delete_account(customer_id=C-77213) · không thể hoàn tác · xoá 4 bản ghi liên quan", decided: "Đã duyệt bởi mock-reviewer · 14:13" },
+    { t: "node", node: "risky_action", detail: "delete_account thực thi · 520 ms" },
+    { t: "agent", name: "Agent", time: "14:13", text: "Đã xoá tài khoản C-77213 sau khi support xác minh danh tính.\n\n• 4 bản ghi liên quan được ẩn danh thay vì xoá cứng để giữ tính toàn vẹn hoá đơn\n• Bản sao lưu lạnh giữ 30 ngày rồi tự huỷ\n• Sự kiện được ghi audit log kèm reviewer và timestamp" },
+    { t: "node", node: "finalize", detail: "END · 9 nodes · 1 interrupt · 1 980 ms" },
+  ],
+  S07_dead_letter: [
+    { t: "user", text: "System failure cannot recover after multiple attempts", time: "15:44" },
+    { t: "node", node: "classify", detail: "route → error · max_attempts = 1" },
+    { t: "node", node: "retry", detail: "attempt 1/1 thất bại · hết lượt" },
+    { t: "node", node: "dead_letter", detail: "chuyển sang dead letter queue" },
+    { t: "agent", name: "Agent", time: "15:44", text: "Mình không xử lý được yêu cầu này và đã chuyển nó vào dead letter queue.\n\nVới max_attempts = 1, retry chỉ chạy đúng một lần rồi dừng theo thiết kế. Ticket DLQ-0031 đã được tạo để người trực xem lại. Đây là hành vi đúng của bounded retry, nhưng scenario vẫn tính là fail vì expected_route là error trong khi finalize nhận dead_letter — cần thống nhất lại quy ước giữa routing và metrics." },
+    { t: "node", node: "finalize", detail: "END · 8 nodes · route mismatch · 2 760 ms" },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+const $ = (id) => document.getElementById(id);
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (n) => n.toLocaleString("vi-VN");
+
+let METRICS = DEMO_METRICS;
+let TRANSCRIPTS = DEMO_TRANSCRIPTS;
+let current = 0;
+
+/* ---------- Theme ---------- */
+function stampTheme(mode) {
+  document.documentElement.setAttribute("data-theme", mode);
+  $("themeBtn").textContent = mode === "dark" ? "Giao diện sáng" : "Giao diện tối";
+  try { localStorage.setItem("lgrc-theme", mode); } catch (e) { /* storage may be blocked */ }
+}
+(function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem("lgrc-theme"); } catch (e) { saved = null; }
+  if (saved === "dark" || saved === "light") stampTheme(saved);
+})();
+$("themeBtn").addEventListener("click", () => {
+  const explicit = document.documentElement.getAttribute("data-theme");
+  const isDark = explicit
+    ? explicit === "dark"
+    : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  stampTheme(isDark ? "light" : "dark");
+  renderMetrics();
+});
+
+/* ---------- Tooltip ---------- */
+const tip = $("tip");
+function showTip(evt, title, sub) {
+  tip.innerHTML = "<b>" + esc(title) + "</b>" + (sub ? "<span>" + esc(sub) + "</span>" : "");
+  tip.style.opacity = "1";
+  moveTip(evt);
+}
+function moveTip(evt) {
+  const pad = 14;
+  let x = evt.clientX + pad;
+  let y = evt.clientY + pad;
+  const r = tip.getBoundingClientRect();
+  if (x + r.width > window.innerWidth - 8) x = evt.clientX - r.width - pad;
+  if (y + r.height > window.innerHeight - 8) y = evt.clientY - r.height - pad;
+  tip.style.left = x + "px";
+  tip.style.top = y + "px";
+}
+function hideTip() { tip.style.opacity = "0"; }
+function bindTip(el, title, sub) {
+  el.addEventListener("mouseenter", (e) => showTip(e, title, sub));
+  el.addEventListener("mousemove", moveTip);
+  el.addEventListener("mouseleave", hideTip);
+}
+
+/* ---------- Metrics rendering ---------- */
+function renderKpis() {
+  const m = METRICS;
+  const pct = Math.round(m.success_rate * 100);
+  const failed = m.scenario_metrics.filter((s) => !s.success).length;
+  const cards = [
+    { label: "Scenario", value: fmt(m.total_scenarios), note: failed ? failed + " fail" : "tất cả pass" },
+    { label: "Success rate", value: pct + "%", meter: pct },
+    { label: "Nodes / scenario", value: m.avg_nodes_visited.toFixed(1), note: "trung bình" },
+    { label: "Retry", value: fmt(m.total_retries), note: "tổng lượt retry" },
+    { label: "Interrupt", value: fmt(m.total_interrupts), note: "điểm dừng HITL" },
+    {
+      label: "Resume", value: m.resume_success ? "OK" : "Chưa",
+      note: m.resume_success ? "replay state history" : "chưa có bằng chứng",
+      tone: m.resume_success ? "good" : "warn",
+    },
+  ];
+  $("kpis").innerHTML = cards.map((c) => {
+    const color = c.tone === "good" ? "color:var(--good)" : c.tone === "warn" ? "color:var(--warning)" : "";
+    const tail = c.meter !== undefined
+      ? '<div class="meter"><i style="width:' + c.meter + '%"></i></div>'
+      : '<div class="kpi-note">' + esc(c.note || "") + "</div>";
+    return '<div class="kpi"><div class="kpi-label">' + esc(c.label) + "</div>"
+      + '<div class="kpi-value num" style="' + color + '">' + esc(c.value) + "</div>"
+      + tail + "</div>";
+  }).join("");
+}
+
+function renderStack() {
+  const items = METRICS.scenario_metrics;
+  const counts = {};
+  items.forEach((s) => {
+    const r = s.actual_route || "unknown";
+    counts[r] = (counts[r] || 0) + 1;
+  });
+  const present = ROUTE_ORDER.filter((r) => counts[r]);
+  const total = items.length;
+
+  $("routeSub").textContent = present.length + " route trên " + total + " scenario";
+
+  $("stack").innerHTML = present.map((r) => {
+    return '<span data-route="' + r + '" style="flex:' + counts[r]
+      + ";background:var(" + ROUTE_VAR[r] + ')"></span>';
+  }).join("");
+
+  $("stack").querySelectorAll("span").forEach((el) => {
+    const r = el.dataset.route;
+    const pct = Math.round((counts[r] / total) * 100);
+    bindTip(el, ROUTE_LABEL[r], counts[r] + " / " + total + " scenario · " + pct + "%");
+  });
+
+  /* Legend carries the name + count in ink, so identity is never colour-alone
+     — this is also the relief for the sub-3:1 light-mode swatches. */
+  $("legend").innerHTML = present.map((r) => {
+    const pct = Math.round((counts[r] / total) * 100);
+    return '<span class="legend-item"><i class="swatch" style="background:var(' + ROUTE_VAR[r] + ')"></i>'
+      + "<b>" + esc(ROUTE_LABEL[r]) + "</b> " + counts[r] + " · " + pct + "%</span>";
+  }).join("");
+}
+
+function renderBars() {
+  const items = METRICS.scenario_metrics;
+  const max = Math.max.apply(null, items.map((s) => s.latency_ms)) || 0;
+  if (max === 0) {
+    $("bars").innerHTML = '<p class="empty-note">Lần chạy này không ghi được latency: '
+      + "mọi node trả về dưới 1 ms nên <code>latency_ms</code> làm tròn xuống 0. "
+      + "Thường là do chạy offline, không gọi LLM thật. Đặt API key trong "
+      + "<code>.env</code> rồi chạy lại <code>make run-scenarios</code>.</p>";
+    return;
+  }
+  $("bars").innerHTML = items.map((s) => {
+    const w = Math.max((s.latency_ms / max) * 100, 1);
+    return '<div class="bar-row" data-id="' + esc(s.scenario_id) + '">'
+      + '<div class="bar-label mono">' + esc(s.scenario_id) + "</div>"
+      + '<div class="bar-track"><div class="bar-fill' + (s.success ? "" : " is-fail")
+      + '" style="width:' + w + '%"></div></div>'
+      + '<div class="bar-val mono num">' + fmt(s.latency_ms) + "</div></div>";
+  }).join("");
+
+  $("bars").querySelectorAll(".bar-row").forEach((row) => {
+    const s = items.find((x) => x.scenario_id === row.dataset.id);
+    const errs = (s.errors && s.errors.length) ? " · " + s.errors.length + " lỗi" : "";
+    bindTip(row, s.scenario_id,
+      fmt(s.latency_ms) + " ms · " + s.nodes_visited + " nodes · "
+      + (s.success ? "pass" : "fail — " + (s.actual_route || "?") + " ≠ " + s.expected_route)
+      + errs);
+  });
+}
+
+function renderTable() {
+  $("tbody").innerHTML = METRICS.scenario_metrics.map((s, i) => {
+    const actual = s.actual_route || "—";
+    const mism = actual !== s.expected_route;
+    const swatch = ROUTE_VAR[actual]
+      ? '<i class="swatch" style="background:var(' + ROUTE_VAR[actual] + ')"></i>' : "";
+    let approval = '<span style="color:var(--ink-3)">—</span>';
+    if (s.approval_required) {
+      approval = s.approval_observed
+        ? '<span class="pill pill-good">✓ đã duyệt</span>'
+        : '<span class="pill pill-bad">✕ thiếu</span>';
+    }
+    return '<tr tabindex="0" data-i="' + i + '" aria-selected="' + (i === current) + '">'
+      + '<td class="mono">' + esc(s.scenario_id) + "</td>"
+      + '<td class="mono">' + esc(s.expected_route) + "</td>"
+      + '<td class="mono"><span class="route-tag">' + swatch
+      + '<span class="' + (mism ? "mismatch" : "") + '">' + esc(actual) + "</span></span></td>"
+      + '<td class="r num">' + s.nodes_visited + "</td>"
+      + '<td class="r num">' + s.retry_count + "</td>"
+      + '<td class="r num">' + s.interrupt_count + "</td>"
+      + "<td>" + approval + "</td>"
+      + '<td class="r mono num">' + fmt(s.latency_ms) + "</td>"
+      + "<td>" + (s.success
+        ? '<span class="pill pill-good">✓ pass</span>'
+        : '<span class="pill pill-bad">✕ fail</span>') + "</td>"
+      + "</tr>";
+  }).join("");
+
+  $("tbody").querySelectorAll("tr").forEach((tr) => {
+    const go = () => select(Number(tr.dataset.i));
+    tr.addEventListener("click", go);
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+  });
+}
+
+function renderMetrics() {
+  renderKpis();
+  renderStack();
+  renderBars();
+  renderTable();
+}
+
+/* ---------- Chat rendering (Airtasker treatment) ---------- */
+const CLAMP_AT = 190;
+
+function renderThread() {
+  const s = METRICS.scenario_metrics[current];
+  const id = s.scenario_id;
+  const turns = TRANSCRIPTS[id] || [{ t: "node", node: "—", detail: "Chưa có transcript cho " + id }];
+
+  $("chatTitle").textContent = id;
+  $("chatSub").textContent = "thread-" + id;
+
+  const parts = ['<div class="day-sep">Hôm nay</div>'];
+
+  turns.forEach((turn, i) => {
+    if (turn.t === "user") {
+      parts.push('<div class="msg-user"><div class="bubble">' + esc(turn.text) + "</div></div>");
+    } else if (turn.t === "node") {
+      parts.push('<div class="node-step"><span><b>' + esc(turn.node) + "</b> · " + esc(turn.detail) + "</span></div>");
+    } else if (turn.t === "errors") {
+      parts.push('<div class="errors-card"><h4>' + turn.items.length
+        + ' lỗi được ghi trong state</h4><ul>'
+        + turn.items.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul></div>");
+    } else if (turn.t === "approval") {
+      parts.push('<div class="approval"><h4>⚠ ' + esc(turn.title) + "</h4>"
+        + '<p class="mono" style="font-size:12px">' + esc(turn.body) + "</p>"
+        + (turn.decided
+          ? '<div class="approval-done">✓ ' + esc(turn.decided) + "</div>"
+          : '<div class="approval-actions"><button class="btn btn-primary" type="button">Duyệt</button>'
+            + '<button class="btn" type="button">Từ chối</button></div>')
+        + "</div>");
+    } else {
+      const long = turn.text.length > CLAMP_AT;
+      parts.push('<div class="msg-agent"><div class="avatar">AG</div><div>'
+        + '<div class="msg-name">' + esc(turn.name || "Agent") + "</div>"
+        + '<div class="msg-body' + (long ? " clamped" : "") + '" id="mb' + i + '">' + esc(turn.text) + "</div>"
+        + (long ? '<button class="more-btn" type="button" data-target="mb' + i + '">More <span>⌄</span></button>' : "")
+        + '<div class="msg-time">' + esc(turn.time || "") + "</div>"
+        + "</div></div>");
+    }
+  });
+
+  const thread = $("thread");
+  thread.innerHTML = parts.join("");
+  thread.querySelectorAll(".more-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const body = $(btn.dataset.target);
+      const open = body.classList.toggle("clamped") === false;
+      btn.innerHTML = open ? "Thu gọn <span>⌃</span>" : "More <span>⌄</span>";
+    });
+  });
+  thread.scrollTop = 0;
+}
+
+function select(i) {
+  const n = METRICS.scenario_metrics.length;
+  current = ((i % n) + n) % n;
+  renderThread();
+  $("tbody").querySelectorAll("tr").forEach((tr, idx) => {
+    tr.setAttribute("aria-selected", String(idx === current));
+  });
+}
+
+$("prevBtn").addEventListener("click", () => select(current - 1));
+$("nextBtn").addEventListener("click", () => select(current + 1));
+
+/* Composer — local only; it appends to the in-memory transcript. */
+const input = $("composerInput");
+const sendBtn = $("sendBtn");
+input.addEventListener("input", () => { sendBtn.disabled = input.value.trim() === ""; });
+function send() {
+  const text = input.value.trim();
+  if (!text) return;
+  const id = METRICS.scenario_metrics[current].scenario_id;
+  if (!TRANSCRIPTS[id]) TRANSCRIPTS[id] = [];
+  const now = new Date();
+  TRANSCRIPTS[id].push({
+    t: "user", text,
+    time: String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0"),
+  });
+  input.value = "";
+  sendBtn.disabled = true;
+  renderThread();
+  $("thread").scrollTop = $("thread").scrollHeight;
+}
+sendBtn.addEventListener("click", send);
+input.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+
+/* ---------- Load real run data when it exists ---------- */
+async function loadJson(path) {
+  try {
+    const res = await fetch(path, { cache: "no-store" });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (e) {
+    return null;  /* file:// or not generated yet — demo fixture stands */
+  }
+}
+
+(async function boot() {
+  renderMetrics();
+  select(0);
+
+  const [m, t] = await Promise.all([
+    loadJson("../outputs/metrics.json"),
+    loadJson("../outputs/transcripts.json"),
+  ]);
+
+  if (m && Array.isArray(m.scenario_metrics) && m.scenario_metrics.length) {
+    METRICS = m;
+    $("srcChip").dataset.live = "true";
+    $("srcText").textContent = "outputs/metrics.json";
+    if (t && typeof t === "object") TRANSCRIPTS = t;
+    renderMetrics();
+    select(0);
+  }
+})();
+</script>
+</body>
+</html>

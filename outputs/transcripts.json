@@ -1,0 +1,343 @@
+{
+  "S01_simple": [
+    {
+      "t": "user",
+      "text": "How do I reset my password?",
+      "time": "+0 ms"
+    },
+    {
+      "t": "node",
+      "node": "intake",
+      "detail": "query normalized"
+    },
+    {
+      "t": "node",
+      "node": "classify",
+      "detail": "route=simple risk=low · source=llm · 4874 ms"
+    },
+    {
+      "t": "node",
+      "node": "answer",
+      "detail": "final answer generated · source=llm · 5678 ms"
+    },
+    {
+      "t": "agent",
+      "name": "Agent",
+      "text": "I can confirm that you are asking to reset your password, but I currently lack the specific account details needed to assist with this request. Please provide the email address or username associated with your account so I can point you in the right direction. Once you provide that information, I will be happy to help you regain access.",
+      "time": "+10.6s"
+    },
+    {
+      "t": "node",
+      "node": "finalize",
+      "detail": "workflow finished · attempt=0 · route=simple"
+    }
+  ],
+  "S02_tool": [
+    {
+      "t": "user",
+      "text": "Please lookup order status for order 12345",
+      "time": "+0 ms"
+    },
+    {
+      "t": "node",
+      "node": "intake",
+      "detail": "query normalized"
+    },
+    {
+      "t": "node",
+      "node": "classify",
+      "detail": "route=tool risk=low · source=llm · 2902 ms"
+    },
+    {
+      "t": "node",
+      "node": "tool",
+      "detail": "mock lookup succeeded · attempt=0 · route=tool"
+    },
+    {
+      "t": "node",
+      "node": "evaluate",
+      "detail": "evaluation=success · attempt=0"
+    },
+    {
+      "t": "node",
+      "node": "answer",
+      "detail": "final answer generated · source=llm · 47105 ms"
+    },
+    {
+      "t": "agent",
+      "name": "Agent",
+      "text": "I have found 1 matching record, REC-FD09A8, for your lookup of order 12345. While I can confirm that the record was found in the system, the specific shipping or delivery status details were not included in the record summary. Please let me know if you would like me to assist you with anything else regarding this request.",
+      "time": "+50.0s"
+    },
+    {
+      "t": "node",
+      "node": "finalize",
+      "detail": "workflow finished · attempt=0 · route=tool"
+    }
+  ],
+  "S03_missing": [
+    {
+      "t": "user",
+      "text": "Can you fix it?",
+      "time": "+0 ms"
+    },
+    {
+      "t": "node",
+      "node": "intake",
+      "detail": "query normalized"
+    },
+    {
+      "t": "node",
+      "node": "classify",
+      "detail": "route=missing_info risk=low · source=llm · 49585 ms"
+    },
+    {
+      "t": "node",
+      "node": "clarify",
+      "detail": "clarification requested · source=llm · cause=missing_info · 3878 ms"
+    },
+    {
+      "t": "agent",
+      "name": "Agent",
+      "text": "What specific product, account, or issue do you need fixed?",
+      "time": "+53.5s"
+    },
+    {
+      "t": "node",
+      "node": "finalize",
+      "detail": "workflow finished · attempt=0 · route=missing_info"
+    }
+  ],
+  "S04_risky": [
+    {
+      "t": "user",
+      "text": "Refund this customer and send confirmation email",
+      "time": "+0 ms"
+    },
+    {
+      "t": "node",
+      "node": "intake",
+      "detail": "query normalized"
+    },
+    {
+      "t": "node",
+      "node": "classify",
+      "detail": "route=risky risk=high · source=llm · 20403 ms"
+    },
+    {
+      "t": "node",
+      "node": "risky_action",
+      "detail": "proposed · risky action prepared for approval"
+    },
+    {
+      "t": "node",
+      "node": "approval",
+      "detail": "approved · human-in-the-loop decision (mock) · mode=mock · reviewer=mock-reviewer"
+    },
+    {
+      "t": "approval",
+      "title": "Cần người duyệt",
+      "body": "Execute on behalf of the user: Refund this customer and send confirmation email",
+      "decided": "Đã duyệt bởi mock-reviewer · auto-approved for offline run"
+    },
+    {
+      "t": "node",
+      "node": "tool",
+      "detail": "approved risky action executed · attempt=0 · route=risky"
+    },
+    {
+      "t": "node",
+      "node": "evaluate",
+      "detail": "evaluation=success · attempt=0"
+    },
+    {
+      "t": "node",
+      "node": "answer",
+      "detail": "final answer generated · source=llm · 6722 ms"
+    },
+    {
+      "t": "agent",
+      "name": "Agent",
+      "text": "Following human approval by mock-reviewer, I have refunded the customer and sent the confirmation email. The tool confirmed that action id REC-B9F095 has been executed with a status of completed. Everything requested has now been fully processed.",
+      "time": "+27.1s"
+    },
+    {
+      "t": "node",
+      "node": "finalize",
+      "detail": "workflow finished · attempt=0 · route=risky"
+    }
+  ],
+  "S05_error": [
+    {
+      "t": "user",
+      "text": "Timeout failure while processing request",
+      "time": "+0 ms"
+    },
+    {
+      "t": "node",
+      "node": "intake",
+      "detail": "query normalized"
+    },
+    {
+      "t": "node",
+      "node": "classify",
+      "detail": "route=error risk=low · source=llm · 5606 ms"
+    },
+    {
+      "t": "node",
+      "node": "retry",
+      "detail": "retrying · retry attempt 1 of 3 · attempt=1"
+    },
+    {
+      "t": "node",
+      "node": "tool",
+      "detail": "failed · tool failed transiently on attempt 1 · attempt=1 · route=error"
+    },
+    {
+      "t": "node",
+      "node": "evaluate",
+      "detail": "evaluation=needs_retry · attempt=1"
+    },
+    {
+      "t": "node",
+      "node": "retry",
+      "detail": "retrying · retry attempt 2 of 3 · attempt=2"
+    },
+    {
+      "t": "node",
+      "node": "tool",
+      "detail": "mock lookup succeeded · attempt=2 · route=error"
+    },
+    {
+      "t": "node",
+      "node": "evaluate",
+      "detail": "evaluation=success · attempt=2"
+    },
+    {
+      "t": "node",
+      "node": "answer",
+      "detail": "final answer generated · source=llm · 6417 ms"
+    },
+    {
+      "t": "agent",
+      "name": "Agent",
+      "text": "We identified an initial upstream service timeout after 30 seconds associated with record REC-1BD439. Following 2 recovered failures, we can confirm that your request eventually succeeded and completed processing. Please reach out if you need any further assistance with your request.",
+      "time": "+12.0s"
+    },
+    {
+      "t": "node",
+      "node": "finalize",
+      "detail": "workflow finished · attempt=2 · route=error"
+    },
+    {
+      "t": "errors",
+      "items": [
+        "attempt 1/3 failed: unsatisfactory result: no tool result yet",
+        "attempt 2/3 failed: ERROR: upstream service timed out after 30s (attempt=1, ref=REC-1BD439)"
+      ]
+    }
+  ],
+  "S06_delete": [
+    {
+      "t": "user",
+      "text": "Delete customer account after support verification",
+      "time": "+0 ms"
+    },
+    {
+      "t": "node",
+      "node": "intake",
+      "detail": "query normalized"
+    },
+    {
+      "t": "node",
+      "node": "classify",
+      "detail": "route=risky risk=high · source=llm · 3076 ms"
+    },
+    {
+      "t": "node",
+      "node": "risky_action",
+      "detail": "proposed · risky action prepared for approval"
+    },
+    {
+      "t": "node",
+      "node": "approval",
+      "detail": "approved · human-in-the-loop decision (mock) · mode=mock · reviewer=mock-reviewer"
+    },
+    {
+      "t": "approval",
+      "title": "Cần người duyệt",
+      "body": "Execute on behalf of the user: Delete customer account after support verification",
+      "decided": "Đã duyệt bởi mock-reviewer · auto-approved for offline run"
+    },
+    {
+      "t": "node",
+      "node": "tool",
+      "detail": "approved risky action executed · attempt=0 · route=risky"
+    },
+    {
+      "t": "node",
+      "node": "evaluate",
+      "detail": "evaluation=success · attempt=0"
+    },
+    {
+      "t": "node",
+      "node": "answer",
+      "detail": "final answer generated · source=llm · 53771 ms"
+    },
+    {
+      "t": "agent",
+      "name": "Agent",
+      "text": "Following human approval, your request to delete your customer account has been executed. The system shows action id REC-0EA9D2 with status completed and review APPROVED by the reviewer. Your account deletion process is now fully finalized.",
+      "time": "+56.8s"
+    },
+    {
+      "t": "node",
+      "node": "finalize",
+      "detail": "workflow finished · attempt=0 · route=risky"
+    }
+  ],
+  "S07_dead_letter": [
+    {
+      "t": "user",
+      "text": "System failure cannot recover after multiple attempts",
+      "time": "+0 ms"
+    },
+    {
+      "t": "node",
+      "node": "intake",
+      "detail": "query normalized"
+    },
+    {
+      "t": "node",
+      "node": "classify",
+      "detail": "route=error risk=low · source=llm · 3788 ms"
+    },
+    {
+      "t": "node",
+      "node": "retry",
+      "detail": "exhausted · retry attempt 1 of 1 · attempt=1"
+    },
+    {
+      "t": "node",
+      "node": "dead_letter",
+      "detail": "escalated · max retries exceeded, request escalated · attempt=1"
+    },
+    {
+      "t": "agent",
+      "name": "Agent",
+      "text": "I could not complete this request after 1 of 1 attempts, so it has been escalated to a human operator. Last failure: attempt 1/1 failed: unsatisfactory result: no tool result yet. Quote reference thread-S07_dead_letter when following up.",
+      "time": "+3.8s"
+    },
+    {
+      "t": "node",
+      "node": "finalize",
+      "detail": "workflow finished · attempt=1 · route=error"
+    },
+    {
+      "t": "errors",
+      "items": [
+        "attempt 1/1 failed: unsatisfactory result: no tool result yet"
+      ]
+    }
+  ]
+}
