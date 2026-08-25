@@ -28,7 +28,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from .state import Scenario, initial_state
+from .state import Route, Scenario, initial_state
 from .transcripts import transcript_from_state
 
 _MAX_BODY = 64 * 1024
@@ -125,7 +125,7 @@ def run_query(query: str) -> dict[str, Any]:
     """Start a fresh thread and run one user query through the graph."""
     graph = _graph()
     thread_id = f"live-{uuid.uuid4().hex[:8]}"
-    scenario = Scenario(id=thread_id, query=query, expected_route="simple")
+    scenario = Scenario(id=thread_id, query=query, expected_route=Route.SIMPLE)
     state = initial_state(scenario)
     state["thread_id"] = thread_id
     config = {"configurable": {"thread_id": thread_id}}

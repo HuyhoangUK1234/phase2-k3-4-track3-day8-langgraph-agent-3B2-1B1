@@ -71,13 +71,13 @@ def route_after_approval(state: AgentState) -> str:
     - If rejected → "clarify" (ask user for alternative)
     """
     approval = state.get("approval")
-    is_approved = False
     if isinstance(approval, dict):
         is_approved = bool(approval.get("approved", False))
-    elif hasattr(approval, "approved"):
-        is_approved = bool(approval.approved)
     elif isinstance(approval, bool):
         is_approved = approval
+    else:
+        # Tolerate an ApprovalDecision object as well as the plain dict the nodes write.
+        is_approved = bool(getattr(approval, "approved", False))
 
     if is_approved:
         return "tool"
