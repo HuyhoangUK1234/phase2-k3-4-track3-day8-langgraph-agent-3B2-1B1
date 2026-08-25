@@ -5,13 +5,21 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
-import yaml
+import yaml  # type: ignore[import-untyped]
+from langchain_core.runnables import RunnableConfig
 
 from .graph import build_graph
-from .metrics import MetricsReport, metric_from_state, summarize_metrics, write_metrics
+from .metrics import (
+    MetricsReport,
+    evaluate_metrics,
+    metric_from_state,
+    summarize_metrics,
+    write_evaluation,
+    write_metrics,
+)
 from .persistence import build_checkpointer
 from .report import write_report
 from .scenarios import load_scenarios
@@ -19,6 +27,14 @@ from .state import initial_state
 from .transcripts import transcript_from_state, write_transcripts
 
 app = typer.Typer(no_args_is_help=True)
+
+
+def _has_state_history(graph: Any, config: RunnableConfig) -> bool:  # noqa: ANN401
+    """Return whether the checkpointer recorded multiple snapshots for this thread."""
+    try:
+        return sum(1 for _ in graph.get_state_history(config)) >= 2
+    except (AttributeError, RuntimeError, ValueError):
+        return False
 
 
 @app.command("run-scenarios")
@@ -32,21 +48,40 @@ def run_scenarios(
     checkpointer = build_checkpointer(cfg.get("checkpointer", "memory"), cfg.get("database_url"))
     graph = build_graph(checkpointer=checkpointer)
     metrics = []
-    transcripts: dict[str, list[dict]] = {}
+    transcripts: dict[str, list[dict[str, Any]]] = {}
+    history_checks: list[bool] = []
     for scenario in scenarios:
+        typer.echo(f"Running {scenario.id}...")
         state = initial_state(scenario)
-        run_config = {"configurable": {"thread_id": state["thread_id"]}}
+        run_config: RunnableConfig = {"configurable": {"thread_id": state["thread_id"]}}
         final_state = graph.invoke(state, config=run_config)
-        metrics.append(metric_from_state(final_state, scenario.expected_route.value, scenario.requires_approval))
+        history_checks.append(_has_state_history(graph, run_config))
+        typer.echo(
+            f"Finished {scenario.id}: route={final_state.get('route')} "
+            f"errors={len(final_state.get('errors') or [])}"
+        )
+        metrics.append(
+            metric_from_state(
+                final_state,
+                scenario.expected_route.value,
+                scenario.requires_approval,
+            )
+        )
         transcripts[scenario.id] = transcript_from_state(final_state)
-    report = summarize_metrics(metrics)
+
+    report = summarize_metrics(
+        metrics, resume_success=bool(history_checks) and all(history_checks)
+    )
     write_metrics(report, output)
-    # The frontend console reads this next to metrics.json; keep the two in the same folder.
-    transcripts_path = output.parent / "transcripts.json"
+    evaluation_path = output.with_name("evaluation.json")
+    write_evaluation(evaluate_metrics(report), evaluation_path)
+    transcripts_path = output.with_name("transcripts.json")
     write_transcripts(transcripts, transcripts_path)
     if cfg.get("report_path"):
         write_report(report, cfg["report_path"])
-    typer.echo(f"Wrote metrics to {output} and transcripts to {transcripts_path}")
+    typer.echo(f"Wrote metrics to {output}")
+    typer.echo(f"Wrote evaluation to {evaluation_path}")
+    typer.echo(f"Wrote transcripts to {transcripts_path}")
 
 
 @app.command("validate-metrics")

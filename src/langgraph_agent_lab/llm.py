@@ -76,6 +76,10 @@ def get_llm(model: str | None = None, temperature: float = 0.0) -> Any:  # noqa:
             model=str(model or os.getenv("LLM_MODEL", "gemini-3.6-flash")),
             google_api_key=os.getenv("GEMINI_API_KEY"),
             temperature=temperature,
+            # Node-level retry/backoff is handled in nodes._invoke_llm. Disabling the
+            # provider's nested retries keeps one slow request from stalling a full run.
+            retries=int(os.getenv("LLM_PROVIDER_RETRIES", "0")),
+            request_timeout=float(os.getenv("LLM_REQUEST_TIMEOUT_SECONDS", "60")),
         )
 
     if os.getenv("OPENAI_API_KEY"):
