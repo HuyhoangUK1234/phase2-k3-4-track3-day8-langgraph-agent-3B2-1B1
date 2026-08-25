@@ -73,7 +73,7 @@ def get_llm(model: str | None = None, temperature: float = 0.0) -> Any:  # noqa:
         except ImportError as exc:
             raise RuntimeError("Install: pip install langchain-google-genai") from exc
         return ChatGoogleGenerativeAI(
-            model=str(model or os.getenv("LLM_MODEL", "gemini-3.6-flash")),
+            model=str(model or os.getenv("LLM_MODEL", "gemini-2.5-flash")),
             google_api_key=os.getenv("GEMINI_API_KEY"),
             temperature=temperature,
             # Node-level retry/backoff is handled in nodes._invoke_llm. Disabling the
@@ -84,7 +84,7 @@ def get_llm(model: str | None = None, temperature: float = 0.0) -> Any:  # noqa:
 
     if os.getenv("OPENAI_API_KEY"):
         try:
-            from langchain_openai import ChatOpenAI
+            from langchain_openai import ChatOpenAI  # type: ignore[import-not-found]
         except ImportError as exc:
             raise RuntimeError("Install: pip install langchain-openai") from exc
         return ChatOpenAI(

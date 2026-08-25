@@ -12,6 +12,7 @@ import yaml  # type: ignore[import-untyped]
 from langchain_core.runnables import RunnableConfig
 
 from .graph import build_graph
+from .llm import load_env
 from .metrics import (
     MetricsReport,
     evaluate_metrics,
@@ -24,7 +25,12 @@ from .persistence import build_checkpointer
 from .report import write_report
 from .scenarios import load_scenarios
 from .state import initial_state
-from .transcripts import transcript_from_state, write_transcripts
+from .transcripts import (
+    extract_state_history_log,
+    transcript_from_state,
+    write_state_history,
+    write_transcripts,
+)
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -43,12 +49,14 @@ def run_scenarios(
     output: Annotated[Path, typer.Option("--output")],
 ) -> None:
     """Run all grading scenarios and write metrics JSON."""
+    load_env(override=True)
     cfg = yaml.safe_load(config.read_text(encoding="utf-8"))
     scenarios = load_scenarios(cfg["scenarios_path"])
     checkpointer = build_checkpointer(cfg.get("checkpointer", "memory"), cfg.get("database_url"))
     graph = build_graph(checkpointer=checkpointer)
     metrics = []
     transcripts: dict[str, list[dict[str, Any]]] = {}
+    state_histories: dict[str, list[dict[str, Any]]] = {}
     history_checks: list[bool] = []
     for scenario in scenarios:
         typer.echo(f"Running {scenario.id}...")
@@ -56,6 +64,7 @@ def run_scenarios(
         run_config: RunnableConfig = {"configurable": {"thread_id": state["thread_id"]}}
         final_state = graph.invoke(state, config=run_config)
         history_checks.append(_has_state_history(graph, run_config))
+        state_histories[scenario.id] = extract_state_history_log(graph, run_config)
         typer.echo(
             f"Finished {scenario.id}: route={final_state.get('route')} "
             f"errors={len(final_state.get('errors') or [])}"
@@ -77,11 +86,14 @@ def run_scenarios(
     write_evaluation(evaluate_metrics(report), evaluation_path)
     transcripts_path = output.with_name("transcripts.json")
     write_transcripts(transcripts, transcripts_path)
+    state_history_path = output.with_name("state_history.json")
+    write_state_history(state_histories, state_history_path)
     if cfg.get("report_path"):
         write_report(report, cfg["report_path"])
     typer.echo(f"Wrote metrics to {output}")
     typer.echo(f"Wrote evaluation to {evaluation_path}")
     typer.echo(f"Wrote transcripts to {transcripts_path}")
+    typer.echo(f"Wrote standard state history log to {state_history_path}")
 
 
 @app.command("validate-metrics")

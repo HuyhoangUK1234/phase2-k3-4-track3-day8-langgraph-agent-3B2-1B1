@@ -135,3 +135,55 @@ def write_transcripts(
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(transcripts, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def extract_state_history_log(graph: Any, config: Any) -> list[dict[str, Any]]:  # noqa: ANN401
+    """Extract standard LangGraph state history snapshots for a thread run.
+
+    Provides an idiomatic LangGraph view of state progression over time without
+    relying on custom state audit reducers.
+    """
+    try:
+        snapshots = list(graph.get_state_history(config))
+    except (AttributeError, RuntimeError, ValueError):
+        return []
+
+    # Snapshots are yielded newest first; reverse to chronological order
+    snapshots.reverse()
+
+    history_log: list[dict[str, Any]] = []
+    for snapshot in snapshots:
+        metadata = getattr(snapshot, "metadata", {}) or {}
+        writes = metadata.get("writes", {})
+        node_name = (
+            list(writes.keys())[0] if isinstance(writes, dict) and writes else "START"
+        )
+
+        raw_values = getattr(snapshot, "values", {}) or {}
+        lean_values = {
+            k: v for k, v in raw_values.items() if k not in ("events", "messages")
+        }
+
+        history_log.append({
+            "step": metadata.get("step", 0),
+            "node": node_name,
+            "writes": writes,
+            "next_nodes": list(getattr(snapshot, "next", ())),
+            "values": lean_values,
+            "created_at": getattr(snapshot, "created_at", None),
+        })
+
+    return history_log
+
+
+def write_state_history(
+    state_histories: dict[str, list[dict[str, Any]]],
+    output_path: str | Path,
+) -> None:
+    """Write standard state history log for all scenarios to JSON."""
+    path = Path(output_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(state_histories, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+

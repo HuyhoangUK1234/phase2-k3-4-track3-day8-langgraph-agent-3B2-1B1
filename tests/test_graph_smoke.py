@@ -12,6 +12,10 @@ import os
 
 import pytest
 
+from langgraph_agent_lab.llm import load_env
+
+load_env()
+
 pytestmark = [
     pytest.mark.skipif(
         importlib.util.find_spec("langgraph") is None,

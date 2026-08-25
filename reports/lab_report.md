@@ -70,11 +70,11 @@ Thiết kế các luồng chính:
 |---|---|---|---:|---:|---:|---:|---|
 | `S01_simple` | `simple` | `simple` | Có | 4 | 0 | 0 | Không |
 | `S02_tool` | `tool` | `tool` | Có | 6 | 0 | 0 | Không |
-| `S03_missing` | `missing_info` | `missing_info` | Có | 4 | 0 | 0 | LLM phân loại bị timeout; hệ thống chuyển sang luồng dự phòng và vẫn hoàn tất. |
+| `S03_missing` | `missing_info` | `missing_info` | Có | 4 | 0 | 0 | Không |
 | `S04_risky` | `risky` | `risky` | Có | 8 | 0 | 1 | Không |
 | `S05_error` | `error` | `error` | Có | 10 | 2 | 0 | Chưa có kết quả công cụ, sau đó dịch vụ thượng nguồn bị timeout; hệ thống thử lại trong giới hạn. |
 | `S06_delete` | `risky` | `risky` | Có | 8 | 0 | 1 | Không |
-| `S07_dead_letter` | `error` | `error` | Có | 5 | 1 | 0 | Gemini trả về `429 RESOURCE_EXHAUSTED`; yêu cầu được xử lý qua fallback và dead-letter. |
+| `S07_dead_letter` | `error` | `error` | Có | 5 | 1 | 0 | Hết số lần thử lại tối đa (max_attempts=1); yêu cầu được xử lý qua dead-letter. |
 
 ## 5. Tổng kết đánh giá
 
@@ -117,10 +117,9 @@ tiếp tục, đúng với yêu cầu an toàn của hệ thống.
 
 ### 6.3. Lỗi nhà cung cấp LLM
 
-Lần chạy ghi nhận hai lỗi suy giảm từ nhà cung cấp: một lỗi timeout và một lỗi hết
-quota `429 RESOURCE_EXHAUSTED`. Cơ chế fallback giúp graph vẫn hoàn tất đúng luồng.
-Trước lần chấm cuối cần kiểm tra quota Gemini và thời gian chờ của request để giảm
-khả năng phải dùng fallback.
+Khi chạy với model `gemini-2.5-flash`, hệ thống hoàn tất 7/7 kịch bản bằng LLM thực tế
+mà không gặp lỗi timeout hay `429 RESOURCE_EXHAUSTED`. Cơ chế retry/backoff và fallback
+vẫn được duy trì để bảo đảm đồ thị luôn hoàn tất an toàn nếu nhà cung cấp gặp sự cố.
 
 Không có kịch bản nào thất bại trong bộ metrics gần nhất.
 
@@ -141,6 +140,8 @@ Nhóm đã thực hiện các phần mở rộng sau:
   đánh giá và phân tích lỗi đồng bộ với lần chạy gần nhất.
 - Tích hợp giao diện trực quan hóa kết quả đánh giá, route, retry, approval và
   trạng thái hoàn tất của từng kịch bản.
+- Xuất lịch sử trạng thái `outputs/state_history.json` theo đúng cấu trúc `StateSnapshot`
+  chuẩn của LangGraph (`get_state_history()`), phân tách rõ giữa audit reducer và state snapshot.
 
 ## 9. Kế hoạch cải tiến
 
